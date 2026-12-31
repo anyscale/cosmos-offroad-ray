@@ -2,7 +2,7 @@
 
 Two deployments:
 
-* ``CosmosGenerator`` (1 GPU each): the same deployment that the batch pipeline uses, so
+* ``CosmosGenerator`` (1 GPU each): the same class that the batch pipeline uses, so
   the model loads once per replica and every request pays only generation time.
 * ``PaintAPI`` (FastAPI ingress, CPU): job API + the single-page UI. ``POST /api/paint``
   returns a job id immediately; the browser polls ``GET /api/jobs/<id>``. Ray Serve's

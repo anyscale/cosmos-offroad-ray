@@ -2,7 +2,7 @@
 
 Two tiers, composed with ``.bind()``:
 
-* ``CosmosGenerator`` (1 GPU per replica), the same deployment that the batch pipeline uses,
+* ``CosmosGenerator`` (1 GPU per replica), the same class that the batch pipeline uses,
   so the model loads once per replica. ``ReplayGenerator`` has the same interface and runs on
   CPU: it returns stored outputs for the preset conditions, so the whole application can
   be tried without GPUs.
