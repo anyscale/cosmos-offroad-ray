@@ -60,7 +60,7 @@ All results use guardrails on, 8 A100 80 GB GPUs on separate nodes.
 |---|---|
 | Ray Data | One row per video: prepare, generate, score. Each row goes to Ray Serve as soon as its clip is prepared, without waiting for other videos. Checkpoints finished videos, so a rerun resumes, and a changed prompt or setting generates new videos. Saves each video's quality flags, step times and GPU |
 | Ray Serve (batch) | 1 replica per GPU, each with Cosmos loaded once in its own Python environment. Scales between 1 and 8 replicas, so the job continues when GPUs are taken away |
-| Ray Serve (application) | A FastAPI front end on the same GPU deployment as the batch pipeline (`CosmosGenerator`). In both, Serve prefers a GPU that has already encoded the clip |
+| Ray Serve (application) | A FastAPI front end that generates with the same code as the batch pipeline (`CosmosGenerator`). In both, Serve prefers a GPU that has already encoded the clip |
 
 ![The live application](docs/images/app.gif)
 
