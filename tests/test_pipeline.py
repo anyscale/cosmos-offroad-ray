@@ -86,12 +86,11 @@ def local_ray():
 @pytest.fixture
 def run(tmp_path, monkeypatch):
     log = tmp_path / "log"
-    cfg = ExperimentConfig.model_validate({
-        "name": "t", "paths": {"root": str(tmp_path)}, "dataset": {"runs": ["a", "b"]},
-        "generation": {"conditions": [{"name": "fog", "prompt": "foggy"}, {"name": "snow", "prompt": "snowy"}], "seeds": [1, 2]}})
-
-    def go(lose=0, bad_clip=None, slow_clip=None, slow_snow=0.1, fail=None, outage=0):
+    def go(lose=0, prompt="foggy", bad_clip=None, slow_clip=None, slow_snow=0.1, fail=None, outage=0):
         log.write_text("")
+        cfg = ExperimentConfig.model_validate({
+            "name": "t", "paths": {"root": str(tmp_path)}, "dataset": {"runs": ["a", "b"]}, "generation": {
+                "conditions": [{"name": "fog", "prompt": prompt}, {"name": "snow", "prompt": "snowy"}], "seeds": [1, 2]}})
         fake = FakeServe(log, lose, slow_snow, fail, outage)
 
         def prepare_clip(row):
@@ -162,6 +161,30 @@ def test_rerun_only_does_what_is_missing(run):
     assert generated(run()) == ["a1"] * 4                     # only the failed clip runs again
     assert len(run.results()) == 40
     assert generated(run()) == []
+
+
+def test_changed_prompt_generates_only_its_videos_again(run, capfd):
+    run()
+    log = [what for _, what in run(prompt="thick fog") if what.startswith("generate ")]
+    assert len(log) == 20 and all(what.endswith("thick fog") for what in log)  # the snow videos are kept
+    df = run.results()
+    assert len(df) == df.video_id.nunique() == 60             # the old fog videos stay, with their prompt
+    assert df.prompt.value_counts().to_dict() == {"foggy": 20, "snowy": 20, "thick fog": 20}
+    assert "40 of 40 videos finished" in capfd.readouterr().out.splitlines()[-1]
+    assert generated(run(prompt="thick fog")) == []
+
+
+@pytest.mark.parametrize("change", [
+    {"generation": {"resolution": "480"}}, {"generation": {"guardrails": False}},
+    {"generation": {"keep_input_resolution": False}}, {"generation": {"checkpoint_revision": "new"}},
+    {"control": {"preset_edge_threshold": "high"}}, {"clips": {"crf": 20}}])
+def test_changed_setting_gives_new_ids_and_an_added_seed_does_not(change):
+    def ids(**sections):
+        base = {"name": "t", "dataset": {"runs": ["a"]}, "generation": {"conditions": [{"name": "fog", "prompt": "foggy"}]}}
+        merged = {**base, **{k: {**base.get(k, {}), **v} for k, v in sections.items()}}
+        return {v["video_id"] for v in pipeline.plan_videos(ExperimentConfig.model_validate(merged), [{"clip_id": "a0"}])}
+    assert ids() == ids() and not ids() & ids(**change)
+    assert ids() < ids(generation={"seeds": [1, 2]})
 
 
 def test_failed_video_is_retried_by_the_next_run(run):

@@ -55,7 +55,7 @@ All results use the Cosmos guardrails (text and video).
 
 <p align="center"><img src="docs/media/architecture.png" width="100%" alt="Architecture: one streaming Ray Data pipeline prepares clips on CPUs, generates videos on Ray Serve GPU replicas that keep the model loaded, and scores the results on CPUs. The live application uses the same GPU deployment."></p>
 
-- **Ray Data** has one row per video to generate. Each row goes to Ray Serve as soon as its clip is prepared, without waiting for other videos. Finished videos are checkpointed, so a rerun resumes. The results keep each video's quality flags, the time spent in every step and the GPU that made it.
+- **Ray Data** has one row per video to generate. Each row goes to Ray Serve as soon as its clip is prepared, without waiting for other videos. Finished videos are checkpointed, so a rerun resumes, and a changed prompt or setting generates new videos. The results keep each video's quality flags, the time spent in every step and the GPU that made it.
 - **Ray Serve** owns the GPUs. Each replica loads Cosmos once, in its own Python environment, and the number of replicas follows the GPUs available.
 - **The interactive app** puts the same GPU deployment behind FastAPI.
 - **Fewer repeated encodes.** Every video of a clip is guided by the same edge map, and each GPU keeps the encoded map in memory.

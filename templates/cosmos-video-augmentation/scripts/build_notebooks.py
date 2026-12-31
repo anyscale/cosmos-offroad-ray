@@ -88,7 +88,7 @@ One Ray Data pipeline runs the whole batch job:
 
 * **No waiting in Ray Data.** Up to 500 videos wait on Ray Serve at once, and Serve hands the next one to whichever GPU is free.
 * **Fewer or more GPUs.** Serve scales between 1 replica and `max_gpus`. If a GPU is taken away, the pipeline sends the lost request to another replica.
-* **Resume.** Ray Data checkpoints finished videos, so running the pipeline again only does what is missing.
+* **Resume.** Ray Data checkpoints finished videos, so running the pipeline again only does what is missing. A changed prompt or setting generates new videos next to the old ones.
 
 The full code is in [offroad_ray/pipeline.py](offroad_ray/pipeline.py). With `USE_GPUS = True`, the next cell prepares 1 clip, generates 2 conditions and scores them. It needs the raw footage (`python scripts/setup_data.py --with-raw`).''',
 '''if USE_GPUS:
