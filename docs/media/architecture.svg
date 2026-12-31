@@ -54,7 +54,7 @@
   <path d="M865,300 L914,300" stroke="#111111" stroke-width="2.6" fill="none" marker-end="url(#k)"/>
   <path d="M1144,300 L1211,300" stroke="#111111" stroke-width="2.6" fill="none" marker-end="url(#k)"/>
   <path d="M700,480 L700,568" stroke="#00A0D1" stroke-width="2.6" fill="none" marker-end="url(#b)" marker-start="url(#b)"/>
-  <text x="722" y="537" font-size="22" font-weight="700" fill="#00A0D1" text-anchor="start">Same GPU deployment</text>
+  <text x="722" y="537" font-size="22" font-weight="700" fill="#00A0D1" text-anchor="start">Same code for batch and live</text>
   <rect x="256" y="570" width="888" height="132" rx="9" fill="#fff" stroke="#00A0D1" stroke-width="2.4" />
   <path d="M484,570 h-219 a9,9 0 0 0 -9,9 v114 a9,9 0 0 0 9,9 h219 z" fill="#00A0D1"/>
   <text x="370" y="645" font-size="25" font-weight="700" fill="#fff" text-anchor="middle">Ray Serve</text>
