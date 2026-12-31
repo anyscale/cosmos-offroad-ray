@@ -148,8 +148,8 @@ export HF_TOKEN=hf_...                                 # used only to download t
 .venv/bin/python -m offroad_ray.cli prepare   configs/pilot.yaml
 .venv/bin/python -m offroad_ray.cli env-check configs/pilot.yaml
 
-# 4. The pipeline: prepare (reuses cached clips), generate and score, on 1 to 8 GPUs. Rerun the same command to resume;
-#    use a new --namespace after changing the config
+# 4. The pipeline: prepare (reuses cached clips), generate and score, on 1 to 8 GPUs. Rerun the same command to resume.
+#    After a config change, it generates only the new or changed videos
 .venv/bin/python -m offroad_ray.cli pipeline configs/pilot.yaml --max-gpus 8
 
 # 5. Full run
