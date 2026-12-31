@@ -60,7 +60,7 @@ arrow(58.5, 16, 67.5, 14)
 ax.text(63, 8.6, "routed by\nclip ID", ha="center", fontsize=8, color=C["muted"])
 ax.text(100, 16, "or", ha="center", fontsize=9, color=C["muted"])
 arrow(97, 37.3, 86, 23.6)
-ax.text(93.2, 31.0, "same deployment", fontsize=8, color=C["muted"], va="center")
+ax.text(93.2, 31.0, "same code", fontsize=8, color=C["muted"], va="center")
 
 OUT.parent.mkdir(parents=True, exist_ok=True)
 fig.savefig(OUT, bbox_inches="tight", facecolor="white")
