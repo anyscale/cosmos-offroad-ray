@@ -144,7 +144,7 @@ def main(argv=None) -> int:
     pl = sub.add_parser("pipeline")
     pl.add_argument("config")
     pl.add_argument("--max-gpus", type=int, default=None)
-    pl.add_argument("--namespace", default=None, help="use a new one after changing the config")
+    pl.add_argument("--namespace", default=None, help="name of the run folder; reuse it to resume")
     pl.set_defaults(fn=cmd_pipeline)
     args = p.parse_args(argv)
     return args.fn(args)
