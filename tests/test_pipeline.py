@@ -4,10 +4,12 @@ Starts a private local Ray, so it only runs on request:
     OFFROAD_LOCAL_CLUSTER=1 pytest tests/test_pipeline.py
 """
 import asyncio
+import json
 import os
 import sys
 import time
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pandas as pd
@@ -33,7 +35,6 @@ class FakeServe:
 
     def __init__(self, log: Path, lose: int, slow: float, fail: str | None, outage: float):
         self.log, self.lose, self.slow, self.fail = log, lose, slow, fail
-        self.generate = self
         self.outage, self.made, self.back_at = outage, 0, 0.0
 
     def run(self, *args, **kwargs): self.note("deploy")
@@ -41,12 +42,16 @@ class FakeServe:
     def status(self): return MagicMock(applications={})
     def get_app_handle(self, name): return self
 
+    def options(self, multiplexed_model_id):   # the clip that Serve routes by
+        return SimpleNamespace(generate=SimpleNamespace(remote=lambda req: self.remote(req, multiplexed_model_id)))
+
     def note(self, what):
         with open(self.log, "a") as f:
             f.write(f"{time.time()} {what}\n")
 
-    async def remote(self, req):
+    async def remote(self, req, clip_id):
         clip, condition = req["sample"]["video_path"], req["sample"]["prompt"]
+        assert clip == clip_id
         await asyncio.sleep(max(0, self.back_at - time.time()))   # no GPUs: Serve holds the request
         self.note(f"generate {clip} {condition}")
         await asyncio.sleep(self.slow if condition == "snowy" else 0.1)
@@ -62,7 +67,9 @@ class FakeServe:
             raise ActorDiedError()
         if clip == self.fail and condition == "foggy" and req["sample"]["seed"] == 1:
             return {"status": "generation_failure", "error": "out of memory"}
-        return {"status": "generated_unreviewed", "output_path": "/out.mp4"}
+        return {"status": "generated_unreviewed", "output_path": "/out.mp4", "t_start": time.time(),
+                "child_seconds": 40.0, "stage_times": {"fine_vae_encode": 4.0}, "host": "node", "gpu_uuid": "gpu-1",
+                "peak_mem_gb": 60.0}
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -92,12 +99,12 @@ def run(tmp_path, monkeypatch):
             fake.note(f"prepared {row['clip_id']}")
             bad = row["clip_id"] == bad_clip
             return {"clip_id": row["clip_id"], "status": "error" if bad else "ok", "error": "bad frame" if bad else "",
-                    "clip_sha256": row["clip_id"], "prep_hash": "p", "clip_path": row["clip_id"], "control_path": "/e",
+                    "clip_sha256": row["clip_id"], "prep_hash": "p", "prep_seconds": 3.0, "clip_path": row["clip_id"], "control_path": "/e",
                     "model_input_frames": 93, "model_input_width": 4, "model_input_height": 4, "model_input_fps": 16.0}
 
         def score_output(rec):
             fake.note(f"scored {rec['request_id']}")
-            return {"edge_f1": 0.5}
+            return {"edge_f1": 0.5, "auto_flags": "frozen_frames", "metrics_seconds": 2.0}
 
         def plan_clips(r):
             return [{"run_id": r["run_id"], "clip_index": i, "clip_id": f"{r['run_id']}{i}"} for i in range(5)]
@@ -121,6 +128,9 @@ def test_streams_every_video_and_survives_lost_gpus(run):
     df = run.results()
     assert len(df) == df.video_id.nunique() == 40             # 10 clips x 2 conditions x 2 seeds
     assert (df.edge_f1 == 0.5).all()
+    assert (df[["prepare_seconds", "generate_seconds", "score_seconds"]] == [3.0, 40.0, 2.0]).all(axis=None)
+    assert (df.wait_seconds >= 0).all() and set(df.gpu_uuid) == {"gpu-1"} and set(df.quality_flags) == {"frozen_frames"}
+    assert json.loads(df.stage_times.iloc[0]) == {"fine_vae_encode": 4.0}
     assert len(generated(log)) == 40 + 3                      # 3 resent
     events = [what for _, what in log]
     assert sum(e.startswith("prepared") for e in events) == 10  # each clip is prepared once

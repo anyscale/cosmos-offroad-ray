@@ -7,9 +7,9 @@ prepared, and never waits for another video. Ray Data checkpoints finished video
 rerunning the same command resumes. Ray Serve owns the GPUs: it scales between 1 and ``max_gpus``
 replicas, so the job keeps going when GPUs are taken away and grows when they return.
 """
-import asyncio
-import os
+import json
 import shutil
+import time
 from contextlib import suppress
 from itertools import product
 from pathlib import Path
@@ -21,10 +21,10 @@ from ray.data.checkpoint import CheckpointConfig
 from ray.exceptions import RayActorError
 
 from offroad_ray.dataset.clips import spread_across_runs
-from offroad_ray.inference.engine import ChildFailure, CosmosEngine
 from offroad_ray.inference.requests import build_request, engine_settings
 from offroad_ray.preprocessing import plan_clips, prepare_clip, run_rows
 from offroad_ray.quality.metrics import compute_output_metrics
+from offroad_ray.serve.generator import CosmosGenerator
 
 APP = "cosmos"
 # Videos waiting on Ray Serve at once. Keep it well above the number of GPUs, so that every GPU always
@@ -32,24 +32,10 @@ APP = "cosmos"
 MAX_WAITING = 500
 # Tries per video when its GPU node is lost, e.g. preempted by a higher-priority workload.
 MAX_ATTEMPTS = 5
+# Quality measures kept for every video; see quality/metrics.py.
+QUALITY = ["edge_f1", "frozen_frames", "blank_frames", "delta_luma", "delta_contrast", "delta_saturation"]
 
 
-# ---------------------------------------------------------------- Ray Serve
-@serve.deployment(max_ongoing_requests=1, graceful_shutdown_timeout_s=900)
-class CosmosGenerator:
-    """One GPU with Cosmos loaded."""
-
-    def __init__(self, settings: dict):
-        self.engine = CosmosEngine(os.getpid(), settings)
-
-    async def generate(self, request: dict) -> dict:
-        try:
-            return await asyncio.to_thread(self.engine.generate, request)
-        except ChildFailure:
-            os._exit(1)  # Cosmos crashed: exit, so Serve starts a fresh replica
-
-
-# ----------------------------------------------------------------- Ray Data
 def prepare(videos: pd.DataFrame) -> pd.DataFrame:
     """Prepare each source clip once, however many videos are generated from it."""
     clips = []
@@ -70,24 +56,33 @@ class GenerateOnServe:
 
     async def __call__(self, video: dict) -> dict:
         request = build_request(self.cfg, video, self.out_dir)
+        cosmos = self.cosmos.options(multiplexed_model_id=video["clip_id"])  # prefer a GPU that has this clip
+        sent = time.time()
         for _ in range(MAX_ATTEMPTS):
             try:
-                result = await self.cosmos.generate.remote(request)
+                result = await cosmos.generate.remote(request)
             except RayActorError:
                 continue  # the replica was lost, e.g. its node was preempted: try another one
             if result["status"] == "generation_failure":
                 raise RuntimeError(f"{video['video_id']}: {result['error']}")  # not checkpointed, so a rerun retries it
-            return {**video, "generation_status": result["status"], "output_path": result.get("output_path") or ""}
+            return {**video, "generation_status": result["status"], "output_path": result.get("output_path") or "",
+                    "wait_seconds": result["t_start"] - sent,  # for a free GPU, including any lost attempts
+                    "generate_seconds": result["child_seconds"], "stage_times": json.dumps(result["stage_times"]),
+                    "gpu_host": result["host"], "gpu_uuid": result["gpu_uuid"], "peak_mem_gb": result["peak_mem_gb"]}
         raise RuntimeError(f"{video['video_id']}: lost {MAX_ATTEMPTS} replicas in a row")
 
 
 def score(video: dict) -> dict:
-    """Edge F1: how well the output keeps the structure of its source clip."""
+    """Measure the output against its source clip, and keep how long each step took and on which GPU."""
     metrics = compute_output_metrics({"request_id": video["video_id"], "status": video["generation_status"],
                                       "output_path": video["output_path"], "clip_path": video["clip_path"]})
     return {"video_id": video["video_id"], "clip_id": video["clip_id"], "condition": video["condition"],
             "seed": video["seed"], "status": video["generation_status"], "output_path": video["output_path"],
-            "edge_f1": float(metrics.get("edge_f1", "nan"))}
+            **{name: float(metrics.get(name, "nan")) for name in QUALITY},
+            "quality_flags": metrics.get("auto_flags", ""), "metrics_error": metrics.get("metrics_error", ""),
+            "prepare_seconds": video["prep_seconds"], "score_seconds": metrics["metrics_seconds"],
+            **{name: video[name] for name in ("wait_seconds", "generate_seconds", "stage_times",
+                                              "gpu_host", "gpu_uuid", "peak_mem_gb")}}
 
 
 def run_pipeline(cfg, out_dir: str, max_gpus: int) -> None:

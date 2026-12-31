@@ -116,8 +116,8 @@ class Engine:
     def _cache_encode(self, model_obj, size: int, verify: bool) -> None:
         """Memoise VAE encode by input content.
 
-        Per request the model encodes the scene's control video and its conditioning
-        video; both depend only on the scene and resolution, not on prompt or seed.
+        Per request the model encodes the clip's control video (its edge map) and a blank
+        placeholder that is the same for every clip. Neither depends on the prompt or seed.
         The key is a content fingerprint (shape, dtype, sum, strided sum of squares),
         so a different input can never reuse a stale latent unless it collides on all
         three. ``verify`` recomputes on every hit and records the max abs difference.

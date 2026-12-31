@@ -2,12 +2,11 @@
 
 Two deployments:
 
-* ``Painter`` (1 GPU each, ``max_ongoing_requests=1``): owns one persistent Cosmos
-  subprocess through ``CosmosEngine`` (the same class the batch pipeline uses), so
+* ``CosmosGenerator`` (1 GPU each): the same deployment that the batch pipeline uses, so
   the model loads once per replica and every request pays only generation time.
 * ``PaintAPI`` (FastAPI ingress, CPU): job API + the single-page UI. ``POST /api/paint``
   returns a job id immediately; the browser polls ``GET /api/jobs/<id>``. Ray Serve's
-  router queues work across Painter replicas, so a multi-scene request fans out to
+  router queues work across its replicas, so a multi-scene request fans out to
   all GPUs at once.
 
 Guardrails are off unless the launcher is given ``--guardrails``.
@@ -28,6 +27,7 @@ from pydantic import BaseModel
 from ray import serve
 
 from offroad_ray.config import DEFAULT_ROOT
+from offroad_ray.serve.generator import CosmosGenerator
 
 ROOT = DEFAULT_ROOT
 UI_HTML = (Path(__file__).parent / "ui.html")
@@ -38,43 +38,6 @@ PEEK_FILES = {"real", "golden", "snow", "storm"}
 def _rid(scene: dict, prompt: str, seed: int, resolution: str, tag: str) -> str:
     h = hashlib.sha256(json.dumps([scene["clip_sha256"], prompt.strip(), seed, resolution, tag]).encode())
     return "s" + h.hexdigest()[:19]
-
-
-# ----------------------------------------------------------------- GPU tier
-@serve.deployment(max_ongoing_requests=1, ray_actor_options={"num_gpus": 1, "num_cpus": 4},
-                  health_check_period_s=30, health_check_timeout_s=120,
-                  graceful_shutdown_timeout_s=120)
-class Painter:
-    def __init__(self, settings: dict):
-        from offroad_ray.inference.engine import CosmosEngine
-        ctx = serve.get_replica_context()
-        idx = abs(hash(ctx.replica_id.unique_id)) % 10_000
-        self.engine = CosmosEngine(idx, settings)
-        self.info = self.engine.info()
-        self.served = 0
-
-    @serve.multiplexed(max_num_models_per_replica=12)
-    async def _scene(self, scene_id: str) -> str:
-        # Scene affinity: Serve routes a scene's requests to replicas that already
-        # "hold" it, so the per-replica VAE latent cache for that scene is hit.
-        return scene_id
-
-    async def paint(self, req: dict) -> dict:
-        await self._scene(serve.get_multiplexed_model_id())
-        t0 = time.time()
-        rec = await asyncio.to_thread(self.engine.generate, req)
-        self.served += 1
-        rec["replica_host"] = self.engine.host
-        rec["replica_served"] = self.served
-        rec["replica_wall_s"] = round(time.time() - t0, 2)
-        return rec
-
-    def stats(self) -> dict:
-        return {"host": self.engine.host, "served": self.served, "init_s": self.info["init_s"]}
-
-    def check_health(self) -> None:
-        if self.engine.proc.poll() is not None:
-            raise RuntimeError("cosmos subprocess exited")
 
 
 # ----------------------------------------------------------------- API tier
@@ -96,8 +59,8 @@ api = FastAPI(title="Paint the trail")
 @serve.deployment(max_ongoing_requests=256, ray_actor_options={"num_cpus": 1})
 @serve.ingress(api)
 class PaintAPI:
-    def __init__(self, painter, scenes: list[dict], ns_dir: str, meta: dict):
-        self.painter = painter
+    def __init__(self, generator, scenes: list[dict], ns_dir: str, meta: dict):
+        self.generator = generator
         self.scenes = {s["scene_id"]: s for s in scenes}
         self.order = [s["scene_id"] for s in scenes]
         self.ns = Path(ns_dir)
@@ -132,12 +95,12 @@ class PaintAPI:
 
     @api.get("/api/scenes/{scene_id}/thumb.jpg")
     def thumb(self, scene_id: str):
-        s = self._scene(scene_id)
+        s = self._scene_details(scene_id)
         return FileResponse(s["thumb_path"], media_type="image/jpeg")
 
     @api.get("/api/scenes/{scene_id}/source.mp4")
     def source(self, scene_id: str):
-        s = self._scene(scene_id)
+        s = self._scene_details(scene_id)
         return FileResponse(s["clip_path"], media_type="video/mp4")
 
     @api.post("/api/paint")
@@ -151,7 +114,7 @@ class PaintAPI:
             raise HTTPException(400, "pick 1 to 16 scenes")
         out = []
         for sid in body.scenes:
-            scene = self._scene(sid)
+            scene = self._scene_details(sid)
             rid = _rid(scene, prompt, body.seed, body.resolution, self.meta["tag"])
             jid = uuid.uuid4().hex[:12]
             job = {"job_id": jid, "request_id": rid, "scene_id": sid, "prompt": prompt, "seed": body.seed,
@@ -188,7 +151,7 @@ class PaintAPI:
                 "median_s": self._median(), "blocked": None, "uptime_s": round(time.time() - self.t0, 1)}
 
     # -- internals ------------------------------------------------------------
-    def _scene(self, sid: str) -> dict:
+    def _scene_details(self, sid: str) -> dict:
         if sid not in self.scenes:
             raise HTTPException(404, "unknown scene")
         return self.scenes[sid]
@@ -229,7 +192,7 @@ class PaintAPI:
             "expect": scene["expect"],
         }
         try:
-            resp = self.painter.options(multiplexed_model_id=job["scene_id"]).paint.remote(req)
+            resp = self.generator.options(multiplexed_model_id=job["scene_id"]).generate.remote(req)
             # The router holds the request until a replica is free; mark running once assigned.
             job["status"] = "queued"
             task = asyncio.ensure_future(resp)
@@ -240,10 +203,10 @@ class PaintAPI:
                     job["status"] = "running"
             rec = task.result()
             job["t_end"] = time.time()
-            job["host"] = rec.get("replica_host")
+            job["host"] = rec.get("host")
             if job["t_start"] is None:
-                job["t_start"] = job["t_end"] - (rec.get("replica_wall_s") or 0)
-            job["seconds"] = rec.get("replica_wall_s")
+                job["t_start"] = job["t_end"] - (rec.get("child_seconds") or 0)
+            job["seconds"] = rec.get("child_seconds")
             if rec.get("status") == "generated_unreviewed":
                 video = self.gallery / "outputs" / job["request_id"] / "output.mp4"
                 async with asyncio.timeout(FILE_TIMEOUT_S):  # the job fails if the file never shows up
@@ -251,7 +214,7 @@ class PaintAPI:
                         await asyncio.sleep(FILE_POLL_S)
                         os.scandir(video.parents[1]).close()  # opening the folder refreshes this node's cached view
                 job["status"] = "done"
-                self.durations.append(rec["replica_wall_s"])
+                self.durations.append(rec["child_seconds"])
             else:
                 job["status"] = "failed"
                 job["error"] = (rec.get("error") or rec.get("status") or "")[:500]
@@ -274,9 +237,9 @@ class PaintAPI:
 def build_app(settings: dict, scenes: list[dict], ns_dir: str, meta: dict, autoscale: bool = False):
     replicas = meta["replicas"]
     if autoscale:
-        painter = Painter.options(autoscaling_config={
+        generator = CosmosGenerator.options(autoscaling_config={
             "min_replicas": 1, "max_replicas": replicas, "target_ongoing_requests": 1,
             "upscale_delay_s": 5, "downscale_delay_s": 600}).bind(settings)
     else:
-        painter = Painter.options(num_replicas=replicas).bind(settings)
-    return PaintAPI.bind(painter, scenes, ns_dir, meta)
+        generator = CosmosGenerator.options(num_replicas=replicas).bind(settings)
+    return PaintAPI.bind(generator, scenes, ns_dir, meta)

@@ -95,7 +95,7 @@ The full code is in [offroad_ray/pipeline.py](offroad_ray/pipeline.py). With `US
     from offroad_ray.pipeline import run_pipeline
     out_dir = cfg.paths.runs_dir / cfg.name / "pipeline"
     run_pipeline(cfg, str(out_dir), max_gpus=cfg.serve.max_gpus)
-    display(pd.read_parquet(out_dir / "results")[["condition", "seed", "status", "edge_f1", "output_path"]])''',
+    display(pd.read_parquet(out_dir / "results")[["condition", "seed", "edge_f1", "quality_flags", "generate_seconds", "gpu_host", "output_path"]])''',
 '''md:### Results''',
 '''md:One generated frame per condition, from the same real clip and edge map:''',
 '''nh.show_conditions("5d20270fcc", ["golden_hour_glare", "night_rain", "autumn", "blue_hour_dusk", "blizzard_whiteout"])''',
@@ -173,29 +173,29 @@ NB03 = [
 
 This notebook deploys the interactive application: pick a real drive, choose a condition, and Cosmos Transfer 2.5 generates it on a GPU.
 
-* **`Painter`**: 1 GPU per replica, `max_ongoing_requests=1`. Wraps the same engine class as the batch pipeline, so the model loads once per replica.
+* **`CosmosGenerator`**: 1 GPU per replica, `max_ongoing_requests=1`. The batch pipeline uses the same deployment. The model loads once per replica.
 * **`PaintAPI`**: a FastAPI front end on CPU. It serves the page and a job API: `POST /api/paint` returns job IDs at once and the browser polls for progress.
-* **Scene affinity**: scene IDs are passed as multiplexed model IDs, so Serve sends repeat requests for a drive to a replica that has already encoded it.
+* **Clip affinity**: clip IDs are passed as multiplexed model IDs, so Serve prefers a replica that has already encoded the clip. There is one model, and it is never reloaded.
 
-With `USE_GPUS = False` the application runs in **replay mode**: a CPU `ReplayPainter` returns stored guardrails-on outputs for the preset conditions, so you can try the whole application, including routing and the UI, without GPUs.
+With `USE_GPUS = False` the application runs in **replay mode**: a CPU `ReplayGenerator` returns stored guardrails-on outputs for the preset conditions, so you can try the whole application, including routing and the UI, without GPUs.
 
 With `USE_GPUS = True` it shows every clip prepared from `configs/main.yaml`, so run `fetch` and `prepare` with that config first (13.4 GB of footage), and set `PAINT_REPLICAS` to the number of GPUs you have (default 8).''',
 SETUP,
 '''md:```python
 @serve.deployment(max_ongoing_requests=1, ray_actor_options={"num_gpus": 1, "num_cpus": 4})
-class Painter:
+class CosmosGenerator:                                # the batch pipeline uses it too
     def __init__(self, settings):
-        self.engine = CosmosEngine(idx, settings)         # same engine as the batch pipeline
+        self.engine = CosmosEngine(os.getpid(), settings)
 
-    @serve.multiplexed(max_num_models_per_replica=12)
-    async def _scene(self, scene_id): return scene_id
+    @serve.multiplexed(max_num_models_per_replica=12)   # clip IDs that Serve remembers per GPU
+    async def _register_clip(self, clip_id): pass         # loads nothing: tells Serve this replica has the clip
 
-    async def paint(self, req):
-        await self._scene(serve.get_multiplexed_model_id())
-        return await asyncio.to_thread(self.engine.generate, req)
+    async def generate(self, request):
+        await self._register_clip(serve.get_multiplexed_model_id())
+        return await asyncio.to_thread(self.engine.generate, request)
 
-# In PaintAPI: route each job to a replica that already holds its drive
-self.painter.options(multiplexed_model_id=job["scene_id"]).paint.remote(req)
+# In PaintAPI, and in the batch pipeline: prefer a replica that has already encoded this clip
+handle.options(multiplexed_model_id=clip_id).generate.remote(request)
 ```''',
 '''import logging
 from ray import serve

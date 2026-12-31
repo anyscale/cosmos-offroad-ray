@@ -1,100 +1,68 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 600" width="1280" height="600" font-family="Helvetica, Arial, 'Segoe UI', sans-serif">
-  <defs>
-    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
-      <path d="M0,0 L10,5 L0,10 z" fill="#111"/>
-    </marker>
-    <style>
-      .box  { fill:#fff; stroke:#111; stroke-width:2; }
-      .tag  { fill:#1f5fd6; }
-      .tagt { font-size:12px; font-weight:700; letter-spacing:.06em; fill:#fff; }
-      .h    { font-size:17px; font-weight:700; fill:#111; }
-      .t    { font-size:14px; fill:#333; }
-      .c    { font-size:14px; fill:#333; font-family: Menlo, Consolas, 'Courier New', monospace; }
-      .lane { font-size:13px; font-weight:700; letter-spacing:.12em; fill:#111; }
-      .e    { stroke:#111; stroke-width:2; fill:none; }
-      .d    { stroke:#111; stroke-width:2; fill:none; stroke-dasharray:6 5; }
-    </style>
-  </defs>
-
-  <rect width="1280" height="600" fill="#fff"/>
-
-  <!-- title -->
-  <text x="640" y="48" text-anchor="middle" font-size="26" font-weight="700" fill="#111">Off-Road Video Augmentation on Ray</text>
-  <text x="640" y="76" text-anchor="middle" font-size="15" fill="#444">Ray Data · Ray Serve · NVIDIA Cosmos Transfer 2.5</text>
-
-  <!-- lanes -->
-  <text class="lane" x="24" y="122">BATCH PIPELINE</text>
-  <text class="lane" x="24" y="392">INTERACTIVE APPLICATION</text>
-  <line x1="24" y1="362" x2="1040" y2="362" stroke="#bbb" stroke-width="1.5"/>
-
-  <!-- row 1 -->
-  <rect class="box" x="24" y="140" width="164" height="130" rx="8"/>
-  <text class="h" x="106" y="192" text-anchor="middle">TartanDrive 2.0</text>
-  <text class="t" x="106" y="218" text-anchor="middle">9 real ATV drives</text>
-  <text class="t" x="106" y="240" text-anchor="middle">CC BY 4.0</text>
-
-  <rect class="box" x="214" y="140" width="190" height="130" rx="8"/>
-  <path class="tag" d="M222,140 h174 a8,8 0 0 1 8,8 v20 h-190 v-20 a8,8 0 0 1 8,-8 z"/>
-  <text class="tagt" x="309" y="159" text-anchor="middle">RAY DATA</text>
-  <text class="h" x="309" y="202" text-anchor="middle">Clip preparation</text>
-  <text class="t" x="309" y="228" text-anchor="middle">resample to 16 fps</text>
-  <text class="t" x="309" y="250" text-anchor="middle">edge maps, cached</text>
-
-  <rect class="box" x="438" y="140" width="364" height="130" rx="8"/>
-  <path class="tag" d="M446,140 h348 a8,8 0 0 1 8,8 v20 h-364 v-20 a8,8 0 0 1 8,-8 z"/>
-  <text class="tagt" x="620" y="159" text-anchor="middle">RAY DATA</text>
-  <text class="h" x="620" y="202" text-anchor="middle">Generate step</text>
-  <text class="t" x="620" y="228" text-anchor="middle">sends every video straight to Serve</text>
-  <text class="t" x="620" y="250" text-anchor="middle">checkpoints finished videos</text>
-
-  <rect class="box" x="852" y="128" width="190" height="130" rx="8"/>
-  <rect class="box" x="844" y="134" width="190" height="130" rx="8"/>
-  <rect class="box" x="836" y="140" width="190" height="130" rx="8"/>
-  <path class="tag" d="M844,140 h174 a8,8 0 0 1 8,8 v20 h-190 v-20 a8,8 0 0 1 8,-8 z"/>
-  <text class="tagt" x="931" y="159" text-anchor="middle">RAY SERVE</text>
-  <text class="h" x="931" y="202" text-anchor="middle">Cosmos × 1 to 8</text>
-  <text class="t" x="931" y="228" text-anchor="middle">1 GPU each, autoscaled</text>
-  <text class="t" x="931" y="250" text-anchor="middle">model loaded once</text>
-
-  <rect class="box" x="1080" y="140" width="170" height="130" rx="8"/>
-  <text class="h" x="1165" y="192" text-anchor="middle">Outputs</text>
-  <text class="t" x="1165" y="218" text-anchor="middle">validated MP4s</text>
-  <text class="t" x="1165" y="240" text-anchor="middle">guardrails on</text>
-
-  <!-- scoring (batch, under outputs) -->
-  <rect class="box" x="1080" y="420" width="170" height="130" rx="8"/>
-  <path class="tag" d="M1088,420 h154 a8,8 0 0 1 8,8 v20 h-170 v-20 a8,8 0 0 1 8,-8 z"/>
-  <text class="tagt" x="1165" y="439" text-anchor="middle">RAY DATA</text>
-  <text class="h" x="1165" y="482" text-anchor="middle">Quality scoring</text>
-  <text class="t" x="1165" y="508" text-anchor="middle">edge F1</text>
-
-  <!-- row 2: interactive -->
-  <rect class="box" x="24" y="420" width="164" height="130" rx="8"/>
-  <text class="h" x="106" y="472" text-anchor="middle">Browser</text>
-  <text class="t" x="106" y="498" text-anchor="middle">drive + weather</text>
-  <text class="t" x="106" y="520" text-anchor="middle">prompt</text>
-
-  <rect class="box" x="214" y="420" width="588" height="130" rx="8"/>
-  <path class="tag" d="M222,420 h572 a8,8 0 0 1 8,8 v20 h-588 v-20 a8,8 0 0 1 8,-8 z"/>
-  <text class="tagt" x="508" y="439" text-anchor="middle">RAY SERVE</text>
-  <text class="h" x="508" y="482" text-anchor="middle">PaintAPI</text>
-  <text class="t" x="508" y="508" text-anchor="middle">FastAPI ingress, job status per GPU</text>
-  <text class="t" x="508" y="530" text-anchor="middle">routes each request by scene</text>
-
-  <rect class="box" x="836" y="420" width="190" height="130" rx="8"/>
-  <path class="tag" d="M844,420 h174 a8,8 0 0 1 8,8 v20 h-190 v-20 a8,8 0 0 1 8,-8 z"/>
-  <text class="tagt" x="931" y="439" text-anchor="middle">RAY SERVE</text>
-  <text class="h" x="931" y="482" text-anchor="middle">Painter × 8</text>
-  <text class="c" x="931" y="508" text-anchor="middle">@serve.multiplexed</text>
-  <text class="t" x="931" y="530" text-anchor="middle">same CosmosEngine</text>
-
-  <!-- arrows -->
-  <path class="e" d="M188,205 H212" marker-end="url(#a)"/>
-  <path class="e" d="M404,205 H436" marker-end="url(#a)"/>
-  <path class="e" d="M802,205 H834" marker-end="url(#a)"/>
-  <path class="e" d="M1042,205 H1078" marker-end="url(#a)"/>
-  <path class="e" d="M1165,270 V418" marker-end="url(#a)"/>
-  <path class="e" d="M188,485 H212" marker-end="url(#a)"/>
-  <path class="e" d="M802,485 H834" marker-end="url(#a)"/>
-  <path class="d" d="M931,418 V274" marker-end="url(#a)"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 884" width="1400" height="884" font-family="Helvetica, Arial, sans-serif">
+  <defs><marker id="k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#111111"/></marker><marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#00A0D1"/></marker></defs>
+  <rect width="1400" height="884" fill="#fff"/>
+  <rect x="229" y="26" width="942" height="832" rx="16" fill="#fff" stroke="#00A0D1" stroke-width="3" />
+  <text x="256" y="70" font-size="29" font-weight="700" fill="#00A0D1" text-anchor="start">Ray cluster</text>
+  <rect x="244" y="92" width="912" height="400" rx="12" fill="#F3FAFD" stroke="#00A0D1" stroke-width="2" stroke-dasharray="8 6"/>
+  <text x="700" y="122" font-size="22" font-weight="700" fill="#00A0D1" text-anchor="middle">One streaming Ray Data pipeline</text>
+  <rect x="256" y="140" width="228" height="336" rx="9" fill="#fff" stroke="#00A0D1" stroke-width="2.4" />
+  <path d="M256,189 v-40 a9,9 0 0 1 9,-9 h210 a9,9 0 0 1 9,9 v40 z" fill="#00A0D1"/>
+  <text x="370.0" y="173" font-size="24" font-weight="700" fill="#fff" text-anchor="middle">Ray Data</text>
+  <rect x="535" y="140" width="330" height="336" rx="9" fill="#fff" stroke="#00A0D1" stroke-width="2.4" />
+  <path d="M535,189 v-40 a9,9 0 0 1 9,-9 h312 a9,9 0 0 1 9,9 v40 z" fill="#00A0D1"/>
+  <text x="700.0" y="173" font-size="24" font-weight="700" fill="#fff" text-anchor="middle">Ray Serve</text>
+  <rect x="916" y="140" width="228" height="336" rx="9" fill="#fff" stroke="#00A0D1" stroke-width="2.4" />
+  <path d="M916,189 v-40 a9,9 0 0 1 9,-9 h210 a9,9 0 0 1 9,9 v40 z" fill="#00A0D1"/>
+  <text x="1030.0" y="173" font-size="24" font-weight="700" fill="#fff" text-anchor="middle">Ray Data</text>
+  <text x="370" y="232" font-size="27" font-weight="700" fill="#111111" text-anchor="middle">Prepare</text>
+  <text x="370" y="270" font-size="22" font-weight="400" fill="#111111" text-anchor="middle">Split into clips</text>
+  <text x="370" y="300" font-size="22" font-weight="400" fill="#111111" text-anchor="middle">Extract edges</text>
+  <text x="370" y="454" font-size="22" font-weight="700" fill="#111111" text-anchor="middle">CPU</text>
+  <text x="700" y="232" font-size="27" font-weight="700" fill="#111111" text-anchor="middle">Generate</text>
+  <text x="700" y="270" font-size="22" font-weight="400" fill="#111111" text-anchor="middle">NVIDIA Cosmos Transfer 2.5</text>
+  <rect x="557.0" y="292" width="64" height="50" rx="5" fill="#111111" stroke="#111111" stroke-width="0" />
+  <text x="589.0" y="325" font-size="20" font-weight="700" fill="#fff" text-anchor="middle">GPU</text>
+  <rect x="631.5" y="292" width="64" height="50" rx="5" fill="#111111" stroke="#111111" stroke-width="0" />
+  <text x="663.5" y="325" font-size="20" font-weight="700" fill="#fff" text-anchor="middle">GPU</text>
+  <rect x="706.0" y="292" width="64" height="50" rx="5" fill="#111111" stroke="#111111" stroke-width="0" />
+  <text x="738.0" y="325" font-size="20" font-weight="700" fill="#fff" text-anchor="middle">GPU</text>
+  <rect x="780.5" y="292" width="64" height="50" rx="5" fill="#111111" stroke="#111111" stroke-width="0" />
+  <text x="812.5" y="325" font-size="20" font-weight="700" fill="#fff" text-anchor="middle">GPU</text>
+  <rect x="557.0" y="353" width="64" height="50" rx="5" fill="#111111" stroke="#111111" stroke-width="0" />
+  <text x="589.0" y="386" font-size="20" font-weight="700" fill="#fff" text-anchor="middle">GPU</text>
+  <rect x="631.5" y="353" width="64" height="50" rx="5" fill="#111111" stroke="#111111" stroke-width="0" />
+  <text x="663.5" y="386" font-size="20" font-weight="700" fill="#fff" text-anchor="middle">GPU</text>
+  <rect x="706.0" y="353" width="64" height="50" rx="5" fill="#111111" stroke="#111111" stroke-width="0" />
+  <text x="738.0" y="386" font-size="20" font-weight="700" fill="#fff" text-anchor="middle">GPU</text>
+  <rect x="780.5" y="353" width="64" height="50" rx="5" fill="#111111" stroke="#111111" stroke-width="0" />
+  <text x="812.5" y="386" font-size="20" font-weight="700" fill="#fff" text-anchor="middle">GPU</text>
+  <text x="700" y="430" font-size="22" font-weight="400" fill="#111111" text-anchor="middle">Model stays loaded</text>
+  <text x="700" y="459" font-size="22" font-weight="400" fill="#111111" text-anchor="middle">Repeat clips hit the cache</text>
+  <text x="1030" y="232" font-size="27" font-weight="700" fill="#111111" text-anchor="middle">Score</text>
+  <text x="1030" y="270" font-size="22" font-weight="400" fill="#111111" text-anchor="middle">Structure</text>
+  <text x="1030" y="300" font-size="22" font-weight="400" fill="#111111" text-anchor="middle">Brightness</text>
+  <text x="1030" y="330" font-size="22" font-weight="400" fill="#111111" text-anchor="middle">Color</text>
+  <text x="1030" y="454" font-size="22" font-weight="700" fill="#111111" text-anchor="middle">CPU</text>
+  <rect x="9" y="230" width="179" height="140" rx="9" fill="#fff" stroke="#111111" stroke-width="2.4" />
+  <text x="98" y="288" font-size="25" font-weight="700" fill="#111111" text-anchor="middle">Real drive</text>
+  <text x="98" y="324" font-size="21" font-weight="400" fill="#111111" text-anchor="middle">and text prompt</text>
+  <rect x="1213" y="230" width="179" height="140" rx="9" fill="#fff" stroke="#111111" stroke-width="2.4" />
+  <text x="1302" y="288" font-size="25" font-weight="700" fill="#111111" text-anchor="middle">New videos</text>
+  <text x="1302" y="324" font-size="21" font-weight="400" fill="#111111" text-anchor="middle">with scores</text>
+  <path d="M188,300 L254,300" stroke="#111111" stroke-width="2.6" fill="none" marker-end="url(#k)"/>
+  <path d="M484,300 L533,300" stroke="#111111" stroke-width="2.6" fill="none" marker-end="url(#k)"/>
+  <path d="M865,300 L914,300" stroke="#111111" stroke-width="2.6" fill="none" marker-end="url(#k)"/>
+  <path d="M1144,300 L1211,300" stroke="#111111" stroke-width="2.6" fill="none" marker-end="url(#k)"/>
+  <path d="M700,480 L700,568" stroke="#00A0D1" stroke-width="2.6" fill="none" marker-end="url(#b)" marker-start="url(#b)"/>
+  <text x="722" y="537" font-size="22" font-weight="700" fill="#00A0D1" text-anchor="start">Same GPU deployment</text>
+  <rect x="256" y="570" width="888" height="132" rx="9" fill="#fff" stroke="#00A0D1" stroke-width="2.4" />
+  <path d="M484,570 h-219 a9,9 0 0 0 -9,9 v114 a9,9 0 0 0 9,9 h219 z" fill="#00A0D1"/>
+  <text x="370" y="645" font-size="25" font-weight="700" fill="#fff" text-anchor="middle">Ray Serve</text>
+  <text x="814" y="626" font-size="27" font-weight="700" fill="#111111" text-anchor="middle">Live application</text>
+  <text x="814" y="666" font-size="22" font-weight="400" fill="#111111" text-anchor="middle">Choose a drive, describe a scene, compare the results</text>
+  <rect x="9" y="583" width="179" height="106" rx="9" fill="#fff" stroke="#111111" stroke-width="2.4" />
+  <text x="98" y="645" font-size="25" font-weight="700" fill="#111111" text-anchor="middle">User</text>
+  <path d="M188,636 L254,636" stroke="#111111" stroke-width="2.6" fill="none" marker-end="url(#k)" marker-start="url(#k)"/>
+  <rect x="256" y="738" width="888" height="76" rx="9" fill="#fff" stroke="#111111" stroke-width="2.4" />
+  <text x="700" y="784" font-size="22" fill="#111111" text-anchor="middle"><tspan font-weight="700">Shared storage</tspan><tspan dx="16">Clips, videos and results</tspan></text>
 </svg>

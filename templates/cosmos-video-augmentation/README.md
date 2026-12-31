@@ -58,9 +58,9 @@ All results use guardrails on, 8 A100 80 GB GPUs on separate nodes.
 
 | Ray library | Role in this template |
 |---|---|
-| Ray Data | One row per video: prepare, generate, score. Each row goes to Ray Serve as soon as its clip is prepared, without waiting for other videos. Checkpoints finished videos, so a rerun resumes |
+| Ray Data | One row per video: prepare, generate, score. Each row goes to Ray Serve as soon as its clip is prepared, without waiting for other videos. Checkpoints finished videos, so a rerun resumes. Saves each video's quality flags, step times and GPU |
 | Ray Serve (batch) | 1 replica per GPU, each with Cosmos loaded once in its own Python environment. Scales between 1 and 8 replicas, so the job continues when GPUs are taken away |
-| Ray Serve (application) | A FastAPI front end and GPU `Painter` replicas on the same engine. Repeat requests for a drive reach a replica that has already encoded it |
+| Ray Serve (application) | A FastAPI front end on the same GPU deployment as the batch pipeline (`CosmosGenerator`). In both, Serve prefers a GPU that has already encoded the clip |
 
 ![The live application](docs/images/app.gif)
 
@@ -69,7 +69,7 @@ All results use guardrails on, 8 A100 80 GB GPUs on separate nodes.
 **Design choices**
 
 * **Scale out by clip.** Splitting one clip across GPUs on separate nodes was slower than a single GPU, because every step then crosses the network. Many clips in parallel is the efficient shape on 1-GPU nodes.
-* **Cache what does not change.** The 2 video encodes per request depend only on the drive. They are cached on the GPU and reused exactly, and identical requests return stored outputs at once.
+* **Cache what does not change.** The encoded edge map depends only on the clip. It is cached on the GPU and reused exactly, and identical requests return stored outputs at once.
 
 ## Running at full scale
 

@@ -53,4 +53,6 @@ def engine_settings(cfg, ns_dir: str, *, hf_offline: bool) -> dict:
         "model": cfg.generation.model, "guardrails": cfg.generation.guardrails,
         "init_timeout_s": cfg.serve.init_timeout_s, "request_timeout_s": cfg.serve.request_timeout_s,
         "env_id": meta["env_id"],
+        # Every video of a clip is guided by the same edge map, so each GPU keeps the encoded map for the next one.
+        "engine_options": {"encode_cache": True},
     }

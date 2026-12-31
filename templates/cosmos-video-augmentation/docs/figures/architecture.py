@@ -36,7 +36,7 @@ box(30, 41, 23, 15, "Ray Data: prepare", "decode, resample to 16 fps,\nencode, v
 box(59, 41, 25, 15, "Ray Data: generate", "one row per video, sent\nstraight to Serve (no GPU)\ncheckpoints finished videos", C["data"], C["data_e"])
 for i in range(4):
     box(88 + i * 1.2, 41.5 - i * 1.2, 21, 13.5, "" if i < 3 else "Ray Serve x 1 to 8", "" if i < 3 else
-        "1 GPU each, autoscaled\nCosmos Transfer 2.5\nmodel loaded once", "white" if i < 3 else C["serve"], C["serve_e"])
+        "1 GPU each, autoscaled\nmodel loaded once\n@serve.multiplexed by clip", "white" if i < 3 else C["serve"], C["serve_e"])
 box(115.5, 42.5, 11.5, 11, "Outputs", "MP4 +\nresults", C["store"], C["store_e"], fs=9.5)
 arrow(24.5, 48.5, 29.5, 48.5)
 arrow(53.5, 48.5, 58.5, 48.5)
@@ -52,15 +52,15 @@ band(2, 28, "Interactive application", C["serve_e"])
 box(4, 9, 20, 14, "Browser", "pick a drive,\npick a condition,\nwatch 8 GPUs", C["store"], C["store_e"])
 box(32, 9, 26, 14, "PaintAPI (Ray Serve)", "FastAPI on CPU\njob API: POST, then poll\npage + stored results", C["serve"], C["serve_e"])
 for i in range(4):
-    box(68 + i * 1.2, 9.5 - i * 1.2, 26, 12.5, "" if i < 3 else "Painter replicas x 8", "" if i < 3 else
-        "1 GPU each, 1 request each\n@serve.multiplexed by drive\n(cached video encodes)", "white" if i < 3 else C["serve"], C["serve_e"])
-box(104, 8, 23, 15, "Replay mode", "ReplayPainter on CPU\nstored guardrails-on\noutputs, no GPU needed", "white", C["serve_e"])
+    box(68 + i * 1.2, 9.5 - i * 1.2, 26, 12.5, "" if i < 3 else "CosmosGenerator x 8", "" if i < 3 else
+        "1 GPU each, 1 request each\n@serve.multiplexed by clip\n(cached edge maps)", "white" if i < 3 else C["serve"], C["serve_e"])
+box(104, 8, 23, 15, "Replay mode", "ReplayGenerator on CPU\nstored guardrails-on\noutputs, no GPU needed", "white", C["serve_e"])
 arrow(24.5, 16, 31.5, 16, "HTTP")
 arrow(58.5, 16, 67.5, 14)
-ax.text(63, 8.6, "routed by\ndrive ID", ha="center", fontsize=8, color=C["muted"])
+ax.text(63, 8.6, "routed by\nclip ID", ha="center", fontsize=8, color=C["muted"])
 ax.text(100, 16, "or", ha="center", fontsize=9, color=C["muted"])
 arrow(97, 37.3, 86, 23.6)
-ax.text(93.2, 31.0, "same engine class", fontsize=8, color=C["muted"], va="center")
+ax.text(93.2, 31.0, "same deployment", fontsize=8, color=C["muted"], va="center")
 
 OUT.parent.mkdir(parents=True, exist_ok=True)
 fig.savefig(OUT, bbox_inches="tight", facecolor="white")

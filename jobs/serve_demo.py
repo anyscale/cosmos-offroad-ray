@@ -59,8 +59,8 @@ def up(a) -> int:
     settings = engine_settings(cfg, str(ns), hf_offline=True)
     settings["guardrails"] = bool(a.guardrails)
     settings["request_timeout_s"] = 1800
-    settings["engine_options"] = {"encode_cache": True, "encode_cache_verify": False,  # verified exact (max diff 0.0, 16 hits, s20261119_153944)
-                                  **({"compile_net": True, "compile_tokenizer": "aggressive"} if a.compile else {})}
+    if a.compile:
+        settings["engine_options"].update(compile_net=True, compile_tokenizer="aggressive")
     tag = f"g{int(a.guardrails)}c{int(a.compile)}"  # encode cache is exact (verified), so not in the tag
     meta = {"t0": time.time(), "replicas": a.replicas, "guardrails": bool(a.guardrails), "tag": tag,
             "session": session, "expected_s": a.expected_s,
@@ -68,7 +68,7 @@ def up(a) -> int:
 
     ray = init_ray()
     from ray import serve
-    from offroad_ray.serve.app import PaintAPI, Painter, build_app
+    from offroad_ray.serve.app import CosmosGenerator, PaintAPI, build_app
     # Serve deployment runtime_envs need remote URIs, so ship code as an immutable
     # snapshot on shared storage (never overwritten) and point PYTHONPATH at it.
     import shutil
@@ -78,7 +78,7 @@ def up(a) -> int:
     base = runtime_env()
     rt = {"pip": base["pip"], "env_vars": {**base["env_vars"], "PYTHONPATH": str(snap)}}
     import offroad_ray.serve.app as appmod
-    appmod.Painter = Painter.options(ray_actor_options={"num_gpus": 1, "num_cpus": 4, "runtime_env": rt})
+    appmod.CosmosGenerator = CosmosGenerator.options(ray_actor_options={"num_gpus": 1, "num_cpus": 4, "runtime_env": rt})
     appmod.PaintAPI = PaintAPI.options(ray_actor_options={"num_cpus": 1, "runtime_env": rt})
     app = build_app(settings, scenes, str(ns), meta, autoscale=a.autoscale)
     print(f"deploying {APP}: {a.replicas} GPU replicas, guardrails={'ON' if a.guardrails else 'OFF'}, "
