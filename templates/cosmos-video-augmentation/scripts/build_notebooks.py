@@ -78,7 +78,7 @@ One Ray Data pipeline runs the whole batch job:
 
 ```python
 (ray.data.read_parquet("videos.parquet")        # one row per video to generate
-    .repartition(target_num_rows_per_block=len(variants), strict=True)   # one block per clip, to prepare it once
+    .repartition(target_num_rows_per_block=videos_per_clip, strict=True)   # prepare each clip once
     .map_batches(prepare, num_cpus=2, ...)
     .repartition(target_num_rows_per_block=1)   # one block per video, so no video waits for another
     .map(GenerateOnServe, ...)                  # sends each video to Ray Serve, uses no GPU
@@ -86,7 +86,8 @@ One Ray Data pipeline runs the whole batch job:
     .write_parquet("results"))
 ```
 
-* **No waiting in Ray Data.** Up to 500 videos wait on Ray Serve at once, and Serve hands the next one to whichever GPU is free.
+* **No waiting in Ray Data.** Up to 500 videos wait on Ray Serve at once, and Serve hands the next one to a free GPU.
+* **Less repeated work.** Every video of a clip is guided by the same edge map, so each GPU keeps the encoded map in memory. The pipeline passes the clip ID as Serve's multiplexed model ID, so Serve prefers a GPU that already has the map. If that GPU is busy, another one takes the video.
 * **Fewer or more GPUs.** Serve scales between 1 replica and `max_gpus`. If a GPU is taken away, the pipeline sends the lost request to another replica.
 * **Resume.** Ray Data checkpoints finished videos, so running the pipeline again only does what is missing. A changed prompt or setting generates new videos next to the old ones.
 
@@ -95,7 +96,7 @@ The full code is in [offroad_ray/pipeline.py](offroad_ray/pipeline.py). With `US
     from offroad_ray.pipeline import run_pipeline
     out_dir = cfg.paths.runs_dir / cfg.name / "pipeline"
     run_pipeline(cfg, str(out_dir), max_gpus=cfg.serve.max_gpus)
-    display(pd.read_parquet(out_dir / "results")[["condition", "seed", "edge_f1", "quality_flags", "generate_seconds", "gpu_host", "output_path"]])''',
+    display(pd.read_parquet(out_dir / "results")[["condition", "prompt", "seed", "edge_f1", "quality_flags", "generate_seconds", "gpu_host", "output_path"]])''',
 '''md:### Results''',
 '''md:One generated frame per condition, from the same real clip and edge map:''',
 '''nh.show_conditions("5d20270fcc", ["golden_hour_glare", "night_rain", "autumn", "blue_hour_dusk", "blizzard_whiteout"])''',
@@ -175,7 +176,7 @@ This notebook deploys the interactive application: pick a real drive, choose a c
 
 * **`CosmosGenerator`**: 1 GPU per replica, `max_ongoing_requests=1`. The batch pipeline uses the same class. The model loads once per replica.
 * **`PaintAPI`**: a FastAPI front end on CPU. It serves the page and a job API: `POST /api/paint` returns job IDs at once and the browser polls for progress.
-* **Clip affinity**: clip IDs are passed as multiplexed model IDs, so Serve prefers a replica that has already encoded the clip. There is one model, and it is never reloaded.
+* **Clip affinity**: clip IDs are passed as multiplexed model IDs, so Serve prefers a replica that already has the clip's encoded edge map in memory. The batch pipeline does the same. There is one model, and it is never reloaded.
 
 With `USE_GPUS = False` the application runs in **replay mode**: a CPU `ReplayGenerator` returns stored guardrails-on outputs for the preset conditions, so you can try the whole application, including routing and the UI, without GPUs.
 
@@ -187,14 +188,15 @@ class CosmosGenerator:                                # the batch pipeline uses 
     def __init__(self, settings):
         self.engine = CosmosEngine(os.getpid(), settings)
 
-    @serve.multiplexed(max_num_models_per_replica=12)   # clip IDs that Serve remembers per GPU
-    async def _register_clip(self, clip_id): pass         # loads nothing: tells Serve this replica has the clip
+    @serve.multiplexed(max_num_models_per_replica=CLIPS_TRACKED_PER_GPU)   # recent clip IDs, not models
+    async def _register_clip(self, clip_id):
+        pass                                          # loads nothing: tells Serve this replica has the clip
 
     async def generate(self, request):
         await self._register_clip(serve.get_multiplexed_model_id())
         return await asyncio.to_thread(self.engine.generate, request)
 
-# In PaintAPI, and in the batch pipeline: prefer a replica that has already encoded this clip
+# In PaintAPI, and in the batch pipeline: prefer a replica that already has this clip's edge map
 handle.options(multiplexed_model_id=clip_id).generate.remote(request)
 ```''',
 '''import logging
